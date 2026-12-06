@@ -49,10 +49,12 @@ jobs:
           path: out/*.apk
 
       - name: Отпечаток подписи
+        env:
+          HAS_KEY: ${{ secrets.SIGNING_KEYSTORE_B64 != '' }}
         run: |
           SIGNER=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner
           FP=$("$SIGNER" verify --print-certs out/*.apk | grep 'SHA-256' | head -1 | awk '{print $NF}')
-          if [ -n "${{ secrets.SIGNING_KEYSTORE_B64 }}" ]; then KEY="постоянный ключ"; else KEY="временный ключ (секреты не заданы)"; fi
+          if [ "$HAS_KEY" = "true" ]; then KEY="постоянный ключ"; else KEY="временный ключ (секреты не заданы)"; fi
           printf 'Подпись: %s\nSHA-256 сертификата: %s\n' "$KEY" "$FP" > notes.txt
           cat notes.txt
 
