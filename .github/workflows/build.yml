@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,3 +47,11 @@ jobs:
         with:
           name: Provodnik-apk
           path: out/*.apk
+
+      # Каждая сборка — отдельный релиз: APK удобно скачать прямо с телефона.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Проводник 1.0.${{ github.run_number }}
+          files: out/*.apk
+          make_latest: true
