@@ -2,7 +2,13 @@ name: Сборка APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'claude/**' ]
+    # Только изменения проводника; читалка собирается своим workflow (reader.yml)
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +45,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/Provodnik-${{ github.run_number }}.apk"
 
@@ -62,6 +68,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
           name: Проводник 1.0.${{ github.run_number }}
           files: out/*.apk
           body_path: notes.txt
