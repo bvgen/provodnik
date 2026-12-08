@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Лист бумаги с загнутым углом -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M36,28 L62,28 L74,40 L74,78 Q74,80 72,80 L36,80 Q34,80 34,78 L34,30 Q34,28 36,28 Z" />
+    <path android:fillColor="#FFC9D3E3"
+        android:pathData="M62,28 L62,40 L74,40 Z" />
+    <!-- Строки текста -->
+    <path android:fillColor="#FF4A7BD0"
+        android:pathData="M40,46 L68,46 L68,49 L40,49 Z M40,53 L68,53 L68,56 L40,56 Z M40,60 L68,60 L68,63 L40,63 Z" />
+    <path android:fillColor="#FFE0524A"
+        android:pathData="M40,68 L58,68 L58,71 L40,71 Z" />
+</vector>

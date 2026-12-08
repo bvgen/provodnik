@@ -3,6 +3,12 @@ name: Сборка APK
 on:
   push:
     branches: [ main ]
+    # Только изменения проводника; читалка собирается своим workflow (reader.yml)
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
   workflow_dispatch:
 
 permissions:
@@ -39,7 +45,7 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk "out/Provodnik-${{ github.run_number }}.apk"
 

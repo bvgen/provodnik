@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "PocoExplorer"
 include(":app")
+include(":reader")
