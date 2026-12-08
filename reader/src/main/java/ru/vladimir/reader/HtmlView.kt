@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
@@ -33,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable
-fun HtmlView(html: String, key: String, prefs: Prefs, title: String, onBack: () -> Unit) {
+fun HtmlView(html: String, key: String, prefs: Prefs, title: String, onBack: () -> Unit, onEdit: (() -> Unit)? = null) {
     var textZoom by remember { mutableIntStateOf(prefs.textZoom) }
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -51,6 +52,7 @@ fun HtmlView(html: String, key: String, prefs: Prefs, title: String, onBack: () 
                 IconButton(onClick = { setZoom(textZoom - 15) }) { Icon(Icons.Filled.TextDecrease, "Мельче") }
                 IconButton(onClick = { setZoom(textZoom + 15) }) { Icon(Icons.Filled.TextIncrease, "Крупнее") }
                 IconButton(onClick = { searching = true }) { Icon(Icons.Filled.Search, "Поиск") }
+                if (onEdit != null) IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Редактировать") }
             }
         } else {
             TopBar("", onBack = {

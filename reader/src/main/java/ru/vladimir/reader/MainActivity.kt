@@ -33,7 +33,11 @@ class MainActivity : ComponentActivity() {
         if (uri != null) {
             // Запоминаем доступ, чтобы файл можно было открыть потом из списка недавних
             runCatching {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }.onFailure {
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             }
             val name = Documents.displayName(this, uri)
             prefs.addRecent(uri, name)

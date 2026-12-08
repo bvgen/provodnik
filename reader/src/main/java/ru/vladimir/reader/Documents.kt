@@ -26,7 +26,13 @@ data class Target(val uri: Uri, val name: String, val mime: String?)
 
 sealed interface Loaded {
     class Pdf(val doc: PdfDoc) : Loaded
-    class Html(val html: String) : Loaded
+    /** [edit] — из чего можно начать правку (null, если этот формат не редактируется). */
+    class Html(val html: String, val edit: EditSource? = null) : Loaded
+}
+
+sealed interface EditSource {
+    class Txt(val decoded: TxtConverter.Decoded) : EditSource
+    class Docx(val bytes: ByteArray) : EditSource
 }
 
 object Documents {
@@ -80,16 +86,36 @@ object Documents {
     suspend fun load(ctx: Context, t: Target): Loaded = withContext(Dispatchers.IO) {
         when (detect(ctx, t)) {
             Kind.PDF -> Loaded.Pdf(PdfDoc.open(ctx, t.uri))
-            Kind.DOCX -> Loaded.Html(open(ctx, t.uri).use { DocxConverter.toHtml(it) })
+            Kind.DOCX -> {
+                val bytes = open(ctx, t.uri).use { it.readBytes() }
+                Loaded.Html(DocxConverter.toHtml(bytes.inputStream()), EditSource.Docx(bytes))
+            }
             Kind.DOC -> Loaded.Html(DocConverter.toHtml(open(ctx, t.uri).use { it.readBytes() }))
             Kind.RTF -> Loaded.Html(RtfConverter.toHtml(open(ctx, t.uri).use { it.readBytes() }))
             Kind.TXT -> {
                 val bytes = open(ctx, t.uri).use { readUpTo(it, TxtConverter.MAX_BYTES + 1) }
                 val truncated = bytes.size > TxtConverter.MAX_BYTES
-                Loaded.Html(TxtConverter.toHtml(if (truncated) bytes.copyOf(TxtConverter.MAX_BYTES) else bytes, truncated))
+                if (truncated) {
+                    Loaded.Html(TxtConverter.toHtml(bytes.copyOf(TxtConverter.MAX_BYTES), true))
+                } else {
+                    Loaded.Html(TxtConverter.toHtml(bytes, false), EditSource.Txt(TxtConverter.decodeDetailed(bytes)))
+                }
             }
             Kind.UNKNOWN -> throw IllegalArgumentException("Этот тип файла не поддерживается. Открываются PDF, DOCX, DOC, RTF и TXT.")
         }
+    }
+
+    /** Записывает файл целиком (с обрезкой старого содержимого). */
+    suspend fun write(ctx: Context, uri: Uri, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val truncating: java.io.OutputStream? = try {
+            ctx.contentResolver.openOutputStream(uri, "wt")
+        } catch (e: IllegalArgumentException) {
+            null // источник не понимает режим "wt"
+        }
+        val out = truncating
+            ?: ctx.contentResolver.openOutputStream(uri, "w")
+            ?: throw IOException("Не удалось открыть файл для записи")
+        out.use { it.write(bytes); it.flush() }
     }
 
     private val TEXT_EXT = setOf("txt", "text", "log", "md", "csv", "ini", "conf", "cfg", "json", "xml", "srt", "nfo")

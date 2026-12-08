@@ -22,11 +22,35 @@ object TxtConverter {
         return Html.page(sb.toString())
     }
 
-    fun decode(data: ByteArray): String {
+    fun decode(data: ByteArray): String = decodeDetailed(data).text
+
+    /** Текст и то, как его записать обратно точно так же. */
+    class Decoded(val text: String, val charset: Charset, val bom: ByteArray) {
+        val crlf: Boolean = text.contains("\r\n")
+
+        /** Текст для редактора: переводы строк — \n. */
+        val editText: String get() = text.replace("\r\n", "\n")
+
+        /** Кодирует обратно. Если символ не помещается в старую кодировку — сохраняет в UTF-8. */
+        fun encode(edited: String): Pair<ByteArray, Boolean> {
+            val body = if (crlf) edited.replace("\r\n", "\n").replace("\n", "\r\n") else edited
+            val encoder = charset.newEncoder()
+            return if (encoder.canEncode(body)) {
+                (bom + body.toByteArray(charset)) to false
+            } else {
+                (byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + body.toByteArray(Charsets.UTF_8)) to true
+            }
+        }
+    }
+
+    fun decodeDetailed(data: ByteArray): Decoded {
         fun b(i: Int) = if (i < data.size) data[i].toInt() and 0xFF else -1
-        if (b(0) == 0xEF && b(1) == 0xBB && b(2) == 0xBF) return String(data, 3, data.size - 3, Charsets.UTF_8)
-        if (b(0) == 0xFF && b(1) == 0xFE) return String(data, 2, data.size - 2, Charsets.UTF_16LE)
-        if (b(0) == 0xFE && b(1) == 0xFF) return String(data, 2, data.size - 2, Charsets.UTF_16BE)
+        if (b(0) == 0xEF && b(1) == 0xBB && b(2) == 0xBF) {
+            return Decoded(String(data, 3, data.size - 3, Charsets.UTF_8), Charsets.UTF_8, data.copyOf(3))
+        }
+        if (b(0) == 0xFF && b(1) == 0xFE) return Decoded(String(data, 2, data.size - 2, Charsets.UTF_16LE), Charsets.UTF_16LE, data.copyOf(2))
+        if (b(0) == 0xFE && b(1) == 0xFF) return Decoded(String(data, 2, data.size - 2, Charsets.UTF_16BE), Charsets.UTF_16BE, data.copyOf(2))
+        val none = ByteArray(0)
         // UTF-16 без метки: старшие байты почти всегда 0x00 (латиница) или 0x04 (кириллица)
         if (data.size >= 4) {
             val n = minOf(data.size, 4000) and 1.inv()
@@ -37,13 +61,15 @@ object TxtConverter {
                 if (v == 0 || v == 4) { if (i % 2 == 0) evenHigh++ else oddHigh++ }
             }
             val half = n / 2
-            if (oddHigh > half * 7 / 10 && evenHigh < half / 10) return String(data, Charsets.UTF_16LE)
-            if (evenHigh > half * 7 / 10 && oddHigh < half / 10) return String(data, Charsets.UTF_16BE)
+            if (oddHigh > half * 7 / 10 && evenHigh < half / 10) return Decoded(String(data, Charsets.UTF_16LE), Charsets.UTF_16LE, none)
+            if (evenHigh > half * 7 / 10 && oddHigh < half / 10) return Decoded(String(data, Charsets.UTF_16BE), Charsets.UTF_16BE, none)
         }
-        strictUtf8(data)?.let { return it }
-        val cp1251 = String(data, Charset.forName("windows-1251"))
-        val koi8 = String(data, Charset.forName("KOI8-R"))
-        return if (russianScore(koi8) > russianScore(cp1251)) koi8 else cp1251
+        strictUtf8(data)?.let { return Decoded(it, Charsets.UTF_8, none) }
+        val w1251 = Charset.forName("windows-1251")
+        val koi = Charset.forName("KOI8-R")
+        val cp1251 = String(data, w1251)
+        val koi8 = String(data, koi)
+        return if (russianScore(koi8) > russianScore(cp1251)) Decoded(koi8, koi, none) else Decoded(cp1251, w1251, none)
     }
 
     private fun strictUtf8(data: ByteArray): String? {

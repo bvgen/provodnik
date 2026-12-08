@@ -36,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -140,7 +142,9 @@ private sealed interface UiState {
 fun DocumentScreen(t: Target, prefs: Prefs, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var state by remember(t) { mutableStateOf<UiState>(UiState.Loading) }
-    LaunchedEffect(t) {
+    var version by remember(t) { mutableIntStateOf(0) }
+    var editing by remember(t) { mutableStateOf(false) }
+    LaunchedEffect(t, version) {
         state = try {
             UiState.Ready(Documents.load(ctx, t))
         } catch (e: CancellationException) {
@@ -160,7 +164,7 @@ fun DocumentScreen(t: Target, prefs: Prefs, onClose: () -> Unit) {
         }
     }
     BackHandler(onBack = onClose)
-    val key = t.uri.toString()
+    val docKey = t.uri.toString()
     when (current) {
         is UiState.Loading -> Column(Modifier.fillMaxSize()) {
             TopBar(t.name, onClose)
@@ -183,8 +187,20 @@ fun DocumentScreen(t: Target, prefs: Prefs, onClose: () -> Unit) {
             }
         }
         is UiState.Ready -> when (val l = current.loaded) {
-            is Loaded.Pdf -> PdfView(l.doc, key, prefs, t.name, onClose)
-            is Loaded.Html -> HtmlView(l.html, key, prefs, t.name, onClose)
+            is Loaded.Pdf -> PdfView(l.doc, docKey, prefs, t.name, onClose)
+            is Loaded.Html -> {
+                val edit = l.edit
+                if (editing && edit != null) {
+                    EditorScreen(t, edit) { saved ->
+                        editing = false
+                        if (saved) version++ // перечитать изменённый файл
+                    }
+                } else {
+                    key(l) { // новый WebView, когда файл перечитан после сохранения
+                        HtmlView(l.html, docKey, prefs, t.name, onClose, onEdit = edit?.let { { editing = true } })
+                    }
+                }
+            }
         }
     }
 }
