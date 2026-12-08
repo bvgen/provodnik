@@ -87,7 +87,7 @@ fun HomeScreen(prefs: Prefs, onPick: () -> Unit, onOpenRecent: (Prefs.Recent) ->
         Text("Читалка", style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(6.dp))
         Text(
-            "PDF и Word (DOCX, DOC), а также RTF. Без рекламы и без интернета. " +
+            "PDF и Word (DOCX, DOC), а также RTF и TXT. Без рекламы и без интернета. " +
                 "Файлы удобнее всего открывать прямо из проводника.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

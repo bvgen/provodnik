@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/rtf",
             "text/rtf",
+            "text/plain",
         )
     }
 }

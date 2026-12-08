@@ -14,11 +14,12 @@ import kotlinx.coroutines.withContext
 import ru.vladimir.reader.convert.DocConverter
 import ru.vladimir.reader.convert.DocxConverter
 import ru.vladimir.reader.convert.RtfConverter
+import ru.vladimir.reader.convert.TxtConverter
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
 
-enum class Kind { PDF, DOCX, DOC, RTF, UNKNOWN }
+enum class Kind { PDF, DOCX, DOC, RTF, TXT, UNKNOWN }
 
 /** Что открыто: ссылка на файл и его имя. */
 data class Target(val uri: Uri, val name: String, val mime: String?)
@@ -71,6 +72,7 @@ object Documents {
             ext == "docx" || t.mime?.contains("wordprocessingml") == true -> Kind.DOCX
             ext == "doc" || t.mime == "application/msword" -> Kind.DOC
             ext == "rtf" || t.mime?.contains("rtf") == true -> Kind.RTF
+            ext in TEXT_EXT || t.mime?.startsWith("text/") == true -> Kind.TXT
             else -> Kind.UNKNOWN
         }
     }
@@ -81,8 +83,26 @@ object Documents {
             Kind.DOCX -> Loaded.Html(open(ctx, t.uri).use { DocxConverter.toHtml(it) })
             Kind.DOC -> Loaded.Html(DocConverter.toHtml(open(ctx, t.uri).use { it.readBytes() }))
             Kind.RTF -> Loaded.Html(RtfConverter.toHtml(open(ctx, t.uri).use { it.readBytes() }))
-            Kind.UNKNOWN -> throw IllegalArgumentException("Этот тип файла не поддерживается. Открываются PDF, DOCX, DOC и RTF.")
+            Kind.TXT -> {
+                val bytes = open(ctx, t.uri).use { readUpTo(it, TxtConverter.MAX_BYTES + 1) }
+                val truncated = bytes.size > TxtConverter.MAX_BYTES
+                Loaded.Html(TxtConverter.toHtml(if (truncated) bytes.copyOf(TxtConverter.MAX_BYTES) else bytes, truncated))
+            }
+            Kind.UNKNOWN -> throw IllegalArgumentException("Этот тип файла не поддерживается. Открываются PDF, DOCX, DOC, RTF и TXT.")
         }
+    }
+
+    private val TEXT_EXT = setOf("txt", "text", "log", "md", "csv", "ini", "conf", "cfg", "json", "xml", "srt", "nfo")
+
+    private fun readUpTo(input: java.io.InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (out.size() < limit) {
+            val r = input.read(buf, 0, minOf(buf.size, limit - out.size()))
+            if (r < 0) break
+            out.write(buf, 0, r)
+        }
+        return out.toByteArray()
     }
 
     private fun open(ctx: Context, uri: Uri) =

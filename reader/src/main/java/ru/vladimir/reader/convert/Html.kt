@@ -18,6 +18,21 @@ object Html {
         return sb.toString()
     }
 
+    /** Для простого текста: табуляцию оставляем как есть (её покажет CSS). */
+    fun escapeText(s: String): String {
+        val sb = StringBuilder(s.length + 64)
+        for (c in s) {
+            when (c) {
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '&' -> sb.append("&amp;")
+                '\r' -> {}
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+
     fun page(body: String): String = """<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=6">
@@ -33,6 +48,7 @@ table { border-collapse: collapse; }
 td { border: 1px solid #999; padding: 4px 6px; vertical-align: top; min-width: 2em; }
 td .p:last-child { margin-bottom: 0; }
 hr.pb { border: 0; border-top: 1px dashed #aaa; margin: 1.4em 0; }
+.txt { white-space: pre-wrap; tab-size: 4; }
 .note { color: #888; font-style: italic; }
 </style></head><body>
 $body
