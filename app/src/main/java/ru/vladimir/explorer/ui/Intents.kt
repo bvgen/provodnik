@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import ru.vladimir.explorer.FileOps
@@ -14,6 +15,25 @@ private fun uriFor(ctx: Context, f: File): Uri =
     FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
 
 fun openFile(ctx: Context, f: File, forceChooser: Boolean = false) {
+    if (!forceChooser && f.name.endsWith(".apk", ignoreCase = true) &&
+        !ctx.packageManager.canRequestPackageInstalls()
+    ) {
+        // Без этого разрешения система молча не открывает установщик
+        Toast.makeText(
+            ctx,
+            "Разрешите проводнику устанавливать приложения и нажмите на файл ещё раз",
+            Toast.LENGTH_LONG,
+        ).show()
+        try {
+            ctx.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: ActivityNotFoundException) {
+            ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        return
+    }
     val uri = uriFor(ctx, f)
     val mime = if (forceChooser) "*/*" else FileOps.mimeType(f.name)
     val intent = Intent(Intent.ACTION_VIEW).apply {
